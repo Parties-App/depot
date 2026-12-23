@@ -27,7 +27,8 @@ export function missing(config, environment) {
  */
 export function isNewest(commit, repository) {
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
-    const heads = execFileSync('git', ['ls-remote', repository, 'refs/heads/main'], { encoding: 'utf8', env });
+    const options = { encoding: 'utf8', env, timeout: 60_000 };
+    const heads = execFileSync('git', ['ls-remote', repository, 'refs/heads/main'], options);
     return heads.split('\t')[0] === commit;
 }
 

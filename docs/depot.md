@@ -35,8 +35,8 @@ To set it up, go to section 7. To take a release back, section 8.
   included, is always 5xx.
 - An address with a query (`?x=1`) is 404 without anything being read. Each would
   be a copy of its own in the cache.
-- Reading never takes an `Authorization`, nor an `Upgrade: websocket`. By its documentation Cloudflare hands both
-  to the Worker without a look into the cache, so they are refused (400) before anything is
+- Reading never takes an `Authorization`, nor an `Upgrade: websocket`. Such a request goes past the cache to the
+  Worker (section 9 says what was seen), so it is refused (400) before anything is
   read. `/admin` is never in the cache and takes them.
 - `/server` is kept free for the packages of the server.
 
@@ -310,7 +310,8 @@ committed on `main`. None of it is a secret.
    When only that last look fails, the version is out all the same. **When the step "Deploy" fails, a new
    version may be out too:** `wrangler` uploads it first and then sees to the domain, at every deployment, and
    does not take the version back when that fails. The run then looks from outside as well, stays red, and says
-   on its page how to find out and how to go back.
+   on its page how to find out and how to go back. Whoever cancels a run during that step gets none of this, and
+   has to look with `npx wrangler deployments list`.
 
 6. **See that it works.**
 
@@ -383,8 +384,10 @@ of a new one into `RELEASE_KEY` and press the button, so that nobody can publish
 - `/admin`, `/admin/`, `/admin/channels`, `/ADMIN`, `/%61dmin`, `//admin` and a `DELETE` on a channel all lead to
   the sign-in of Access;
 - a `PUT` of something that is no manifest is refused with 400;
-- a request with an `Authorization` gets 200 from the cache when the answer is there already, and so does not
-  reach the Worker, unlike what the documentation says (section 1). When the Worker is asked it answers 400.
+- a request with an `Authorization` gets the answer that is in the cache already (`HIT`), and otherwise goes to
+  the Worker, which refuses it with 400 (`BYPASS`). Two pages of the documentation contradict each other here:
+  "Cache keys" says that such requests get the same answer as the others, the one on the cache of Workers that
+  they go past it.
 
 **Not seen there.** By the documentation only:
 

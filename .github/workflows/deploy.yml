@@ -68,6 +68,8 @@ jobs:
           path: build
       - name: Deploy
         id: deploy
+        # One that hangs is a failure then, and is looked at from outside.
+        timeout-minutes: 10
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
