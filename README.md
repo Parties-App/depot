@@ -28,8 +28,9 @@ npx wrangler deploy --dry-run             # what would be deployed
 ## Deploy it
 
 Actions → **Deploy** → Run workflow, on the branch `main`. The run does all the checks, deploys, looks at the result from
-outside, and says on its page what is out now. What has to be there before the first time is in
-[docs/depot.md](docs/depot.md), section 7.
+outside, and says on its page what is out now, also when it failed. What has to be there before the first time is in
+[docs/depot.md](docs/depot.md), section 7. Afterwards put the commit into `DEPOT_COMMIT` in `.github/workflows/rust.yml`
+of Parties, which tries its release scripts against it.
 
 ## Go back
 
@@ -53,8 +54,7 @@ cargo test                                # writes Cargo.lock anew where it has 
 git add parties Cargo.lock
 ```
 
-Commit that and deploy it. Parties tries its release scripts against one commit of this repository: raise that one too
-(`DEPOT_COMMIT` in its `.github/workflows/rust.yml`).
+Commit that and deploy it.
 
 ## Licence
 

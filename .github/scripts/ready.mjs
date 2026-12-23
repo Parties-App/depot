@@ -1,7 +1,9 @@
-// Whether Depot can be deployed: `node .github/scripts/ready.mjs`. It names all
-// that is missing at once, and never sees a secret: HAS_API_TOKEN and
-// HAS_ACCOUNT_ID only say whether there is one.
+// Whether this run may deploy Depot: `node .github/scripts/ready.mjs`. It
+// refuses a commit that is not the newest of `main`, names all that is missing
+// at once, and never sees a secret: HAS_API_TOKEN and HAS_ACCOUNT_ID only say
+// whether there is one.
 
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { unstable_readConfig as readConfig } from 'wrangler';
 
@@ -19,7 +21,29 @@ export function missing(config, environment) {
     ];
 }
 
+/**
+ * Whether `commit` is the newest of the branch `main` of `repository`. A run
+ * that is started again keeps its commit, and would bring back old settings.
+ */
+export function isNewest(commit, repository) {
+    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+    const heads = execFileSync('git', ['ls-remote', repository, 'refs/heads/main'], { encoding: 'utf8', env });
+    return heads.split('\t')[0] === commit;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    const commit = process.env.GITHUB_SHA;
+    let said = `${commit} is not the newest commit of main: start a new run`;
+    let isGood = false;
+    try {
+        isGood = isNewest(commit, 'origin');
+    } catch {
+        said = 'GitHub does not say which commit of main is the newest: try again';
+    }
+    if (!isGood) {
+        console.log(`::error::Depot is not deployed, because ${said}`);
+        process.exit(1);
+    }
     const gone = missing(readConfig({ config: 'wrangler.toml' }), process.env);
     if (gone.length > 0) {
         console.log(`::error::Depot is not deployed, because this is missing: ${gone.join('; ')} (docs/depot.md, section 7)`);

@@ -6,10 +6,11 @@ the release workflow uploads a package, whoever has the release key publishes
 it, and every client looks here for updates and nowhere else. Why there is such a
 service is decision D-41 of [Parties][decisions].
 
-> **State 2026-12-23:** written, and tried on one computer in Cloudflare's
-> local runtime (`workerd`, with its stand-ins for R2 and KV). The two stores, the
-> application of Access and the environment on GitHub are there. **It was never deployed.** What that
-> leaves open is section 9. The workflow of Parties that uploads ([releases][release] section 5.7) was never run either.
+> **State 2026-12-23:** deployed, by the button of section 7. It answers at its address, through the cache
+> and with Access in front of `/admin`. **Nothing was published yet:** the workflow of Parties that uploads
+> ([releases][release] section 5.7) was never run. Uploads, publications and deletions were tried on one
+> computer alone, in Cloudflare's local runtime (`workerd`, with its stand-ins for R2 and KV). What was seen
+> at Cloudflare and what was not is in section 9.
 
 To set it up, go to section 7. To take a release back, section 8.
 
@@ -34,7 +35,7 @@ To set it up, go to section 7. To take a release back, section 8.
   included, is always 5xx.
 - An address with a query (`?x=1`) is 404 without anything being read. Each would
   be a copy of its own in the cache.
-- Reading never takes an `Authorization`, nor an `Upgrade: websocket`. Cloudflare hands both
+- Reading never takes an `Authorization`, nor an `Upgrade: websocket`. By its documentation Cloudflare hands both
   to the Worker without a look into the cache, so they are refused (400) before anything is
   read. `/admin` is never in the cache and takes them.
 - `/server` is kept free for the packages of the server.
@@ -278,11 +279,8 @@ committed on `main`. None of it is a secret.
    its page the template has, for the account, Workers Scripts, Workers KV Storage and Workers R2 Storage
    to write, Workers Tail and Account Settings to read, and for the zone, Workers Routes to write.
 
-   **Not certain: whether that is enough for the domain.** With the first deployment `wrangler` ties
-   `depot.parties.app` to the Worker, which makes a DNS record and a certificate. By the reference of the
-   API this needs Workers Scripts to write, which the token has, but `wrangler` asks at an address that is
-   not in the reference. If the first deployment is refused there, add "DNS: Edit" for the zone, and if
-   that does not help, "SSL and Certificates: Edit". Both are guesses.
+   With the first deployment `wrangler` ties `depot.parties.app` to the Worker, which makes a DNS record and
+   a certificate. That worked on 2026-12-23 with the token the owner made by this step.
 
    At GitHub: Settings → Environments → New environment: `cloudflare`, with exactly this name. Make it
    before the first run: GitHub makes one that is missing by itself, and that one lets every branch in.
@@ -298,16 +296,21 @@ committed on `main`. None of it is a secret.
    of the name `depot`: `wrangler` asks before it replaces one, but in a workflow it replaces it without
    asking. Then: Actions → Deploy → Run workflow, on the branch `main`. The run
 
-   - refuses another branch;
+   - refuses another branch, and a commit that is not the newest of `main`. "Re-run" on an old run keeps the
+     old commit, and would bring back old settings, a replaced `RELEASE_KEY` among them;
    - does the checks, and builds the Worker with them;
    - says in one sentence what is missing in `wrangler.toml` or among the secrets, if anything is;
    - deploys what the checks built, and writes the commit, the version of the Worker and the way back onto
      its page;
-   - looks from outside, for ten minutes at most, because a new address has no certificate at first:
-     `/client/features` has to answer with the list, and `/admin` must never answer without a sign-in.
+   - looks from outside, for some ten minutes at most, because a new address has no certificate at first:
+     `/client/features` has to answer with the list, and `/admin` must never answer without a sign-in. Both
+     have to be right twice, half a minute apart. That does not prove which version answered: right after a
+     deployment it may still be the one before.
 
-   When only that last look fails, the version is out all the same. When the step "Deploy" fails at the
-   domain, the version may be there without an address.
+   When only that last look fails, the version is out all the same. **When the step "Deploy" fails, a new
+   version may be out too:** `wrangler` uploads it first and then sees to the domain, at every deployment, and
+   does not take the version back when that fails. The run then looks from outside as well, stays red, and says
+   on its page how to find out and how to go back.
 
 6. **See that it works.**
 
@@ -329,6 +332,9 @@ committed on `main`. None of it is a secret.
    | An upload answers 403 | The answer names the first thing in the token that does not fit |
 
    `npx wrangler tail` shows the log while you try. A 503 says there which setting is missing.
+
+   If you like: `http://` answers as well as `https://`, until "Always Use HTTPS" is on for the zone. Clients
+   ask by `https` alone, and go by the signature.
 
 **After a change** of the program or of a setting: commit it on `main`, and press the button again. The
 cache begins empty with every version of the Worker.
@@ -369,11 +375,23 @@ of a new one into `RELEASE_KEY` and press the button, so that nobody can publish
 
 ## 9. What was not tried
 
-**On Cloudflare: nothing.** By the documentation only:
+**Seen at Cloudflare on 2026-12-23,** from outside, after the first deployment:
 
-- the cache in front of the Worker, how long it keeps an answer, and that it is emptied. The local
-  runtime has none. The order of writing and emptying is tested in memory, with a small cache and a KV
-  that lags;
+- the domain and its certificate are there;
+- `/client/features` answers 200 with an empty list, out of the cache (`HIT`, with an `Age` that grows). A
+  manifest that is not there answers 404, and out of the cache the second time;
+- `/admin`, `/admin/`, `/admin/channels`, `/ADMIN`, `/%61dmin`, `//admin` and a `DELETE` on a channel all lead to
+  the sign-in of Access;
+- a `PUT` of something that is no manifest is refused with 400;
+- a request with an `Authorization` gets 200 from the cache when the answer is there already, and so does not
+  reach the Worker, unlike what the documentation says (section 1). When the Worker is asked it answers 400.
+
+**Not seen there.** By the documentation only:
+
+- signing in to `/admin`, and the page behind it;
+- an upload with a token of GitHub, and the publication of a signed manifest;
+- how long the cache keeps an answer, and that it is emptied. The local runtime has no cache. The order of
+  writing and emptying is tested in memory, with a small cache and a KV that lags;
 - that the work goes on when a client goes away: the local runtime finished it without being told to
   as well, so a test there proves nothing;
 - which answers there are after `wrangler rollback`. The version of the Worker is a part of the key in the
@@ -388,9 +406,9 @@ of a new one into `RELEASE_KEY` and press the button, so that nobody can publish
   ended half way, `beta` is listed with the later commit, though it is the same build. The commit of
   `stable` is the right one ([releases][release] section 5.7);
 - tokens of the real GitHub and of the real Access. The tests make keys of their own and serve them;
-- the limits of processor time and of writes, how long KV takes, the domain, an upload over a real line;
-- of section 7, steps 5 and 6, and whether the token of step 4 is enough. `checks.yml` and `deploy.yml` had not run when this was written. What their steps do
-  was run by hand on one computer, up to `wrangler deploy --dry-run`.
+- the limits of processor time and of writes, KV and how long it takes, an upload over a real line;
+- a deployment that fails half way, one of an old commit that is refused, and `wrangler rollback`. What the
+  workflow does then was tried with stand-ins on one computer (`.github/scripts/deploy.test.mjs`).
 
 **Tried** in the local runtime: a client finds, checks and downloads a release; a deleted feature
 sends its clients back; wrong tokens, digests, sizes and manifests are refused; the page in a browser

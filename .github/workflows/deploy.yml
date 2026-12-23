@@ -56,7 +56,7 @@ jobs:
           node-version: 24
       # The packages run no scripts of their own (`.npmrc`).
       - run: npm ci
-      - name: Whether all is there
+      - name: Whether it may be deployed
         env:
           # Whether there is one, and not what it is.
           HAS_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -78,5 +78,8 @@ jobs:
       - name: What went wrong
         if: failure() && steps.deploy.outcome == 'failure'
         run: python3 parties/.github/scripts/annotate.py Deploy "$RUNNER_TEMP/log"
+      # Also after a failure: `wrangler` uploads the Worker first, and what goes
+      # wrong after that does not take it back.
       - name: How it looks from outside
+        if: ${{ !cancelled() && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}
         run: node .github/scripts/look.mjs "$RUNNER_TEMP/deployed"
