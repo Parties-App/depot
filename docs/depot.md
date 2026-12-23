@@ -468,5 +468,5 @@ list come from the crate `parties-update`. It lives in Parties and nowhere else,
 `parties`, at one commit. It is a submodule and not a git dependency of cargo, because cargo would fetch the
 submodules of Parties too, a package manager for C++ with all its history. The README says how to raise it.
 
-[release]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/rust-rewrite/11-quality-and-release.md
-[decisions]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/rust-rewrite/12-decisions.md
+[release]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/architecture/11-quality-and-release.md
+[decisions]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/architecture/12-decisions.md
