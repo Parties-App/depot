@@ -1,6 +1,6 @@
 # Depot
 
-The service at `depot.parties.app` that the desktop client of [Parties](https://github.com/emcifuntik/parties) gets
+The service at `depot.parties.app` that the desktop client of [Parties](https://github.com/Parties-App/parties) gets
 its updates from: a Worker of Cloudflare in Rust, in front of R2 and KV. It holds the packages of each channel and
 their signed manifests. A client goes by the signature, so nobody has to trust Depot, and there is no secret in it.
 

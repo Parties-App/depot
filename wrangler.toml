@@ -38,7 +38,7 @@ ADDRESS = "https://depot.parties.app"
 RELEASE_KEY = "7537e1db0e0e52adcd7c098bb6080aa67f571f56d655fbe7a0852b847cdf9ee4"
 # Which run may upload packages.
 GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
-GITHUB_REPOSITORY = "emcifuntik/parties"
+GITHUB_REPOSITORY = "Parties-App/parties"
 # The number of the repository: `gh api repos/{owner}/{repo} --jq .id`.
 GITHUB_REPOSITORY_ID = "1152435402"
 # The file of the workflow: `.github/workflows/<name>.yml`.
