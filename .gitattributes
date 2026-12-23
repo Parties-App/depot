@@ -1,0 +1,3 @@
+# One end of lines everywhere: the page of `/admin` is a part of the program,
+# and its size and digest should not depend on who builds it.
+* text=auto eol=lf

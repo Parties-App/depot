@@ -1,0 +1,33 @@
+# What `cargo deny check` holds the crates of the Worker to (docs/depot.md,
+# section 10). It runs in .github/workflows/checks.yml, on every change and once
+# a day. The rules are the ones of Parties.
+
+[graph]
+# What is deployed, and nothing else: the tests bring crates of the client.
+targets = ["wasm32-unknown-unknown"]
+exclude-dev = true
+
+[advisories]
+# A vulnerability always fails. "Unmaintained" and "unsound" fail for what
+# this project names itself; deeper down there is nothing here to change.
+unmaintained = "workspace"
+unsound = "workspace"
+yanked = "deny"
+# An entry needs a `reason` that says why the advisory does not concern this
+# project, and goes when the dependency is updated.
+ignore = []
+
+[licenses]
+# Any other licence is a decision of the owner.
+allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0"]
+
+[bans]
+# Two versions of a crate are a matter of size, not of safety.
+multiple-versions = "allow"
+wildcards = "deny"
+# `parties-update` is named by its path in the submodule.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

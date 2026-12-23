@@ -1,0 +1,3 @@
+[submodule "parties"]
+	path = parties
+	url = https://github.com/emcifuntik/parties.git

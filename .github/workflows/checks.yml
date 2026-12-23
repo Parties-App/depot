@@ -1,0 +1,134 @@
+name: Checks
+
+# Depot on every change. deploy.yml runs the same before it deploys, and what
+# was built here is what it deploys. Nothing goes to Cloudflare from here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  # `cargo deny` alone: an advisory appears without a change here.
+  schedule:
+    - cron: "41 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # With the event in it: a push must not end the checks of a deployment.
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # `wrangler` asks nobody anything.
+  WRANGLER_SEND_METRICS: "false"
+  WRANGLER_HIDE_BANNER: "true"
+  CLOUDFLARE_CF_FETCH_ENABLED: "false"
+
+defaults:
+  run:
+    # With `pipefail`.
+    shell: bash
+
+jobs:
+  # Logs are only for who is signed in: the last step of each job puts what
+  # went wrong onto the page of the run.
+  rules:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # `true` and not `recursive`: the submodules of Parties are not needed.
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      # rust-toolchain.toml selects the toolchain and its components.
+      - run: rustup show
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Format
+        run: cargo fmt --check 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Limits
+        run: |
+          git ls-files '*.rs' '*.js' '*.mjs' '*.css' '*.html' | xargs awk '
+            length > 150 && !/^ *\/\/[\/!] \|/ { print "error: " FILENAME ":" FNR ": a line over 150 characters"; bad = 1 }
+            FNR == 601 { print "error: " FILENAME ": over 600 lines"; bad = 1 }
+            END { exit bad }' | tee "$RUNNER_TEMP/log"
+      # `parties-update` is held to the lints of Parties, there.
+      - name: Clippy
+        run: cargo clippy --all-targets --no-deps --locked -- -D warnings 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Clippy of the Worker
+        run: cargo clippy --target wasm32-unknown-unknown --no-deps --locked -- -D warnings 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Tests
+        run: cargo test --locked 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: What went wrong
+        if: failure()
+        run: python3 parties/.github/scripts/annotate.py Rules "$RUNNER_TEMP/log"
+
+  worker:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: rustup show
+      - run: rustup target add wasm32-unknown-unknown
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      # In the versions of the crates `worker` and `wasm-bindgen` in Cargo.lock:
+      # build.mjs asks for exactly these, and nothing is downloaded while it
+      # builds.
+      - name: Tools
+        run: |
+          {
+            cargo install worker-build --version 0.9.0 --locked
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+            npm ci
+          } 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Scripts of the deployment
+        run: node --test .github/scripts/deploy.test.mjs 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Tests in the local runtime
+        run: cargo test --test local --locked -- --ignored 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Trial of a deployment
+        run: npx wrangler deploy --dry-run 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: What went wrong
+        if: failure()
+        run: python3 parties/.github/scripts/annotate.py Worker "$RUNNER_TEMP/log"
+      # For the job `deploy` of the same run, also when it is tried again.
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: worker
+          path: build/
+          if-no-files-found: error
+          retention-days: 7
+
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: rustup show
+      - uses: actions/cache@v5
+        id: tool
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.3-${{ runner.os }}-${{ runner.arch }}
+      - name: cargo-deny
+        if: steps.tool.outputs.cache-hit != 'true'
+        run: cargo install cargo-deny --version 0.22.3 --locked 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: Advisories, licences and sources
+        run: cargo deny --locked check 2>&1 | tee "$RUNNER_TEMP/log"
+      - name: What went wrong
+        if: failure()
+        run: python3 parties/.github/scripts/annotate.py cargo-deny "$RUNNER_TEMP/log"
