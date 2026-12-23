@@ -270,7 +270,7 @@ committed on `main`. None of it is a secret.
    | `ACCESS_TEAM` | `https://<team>.cloudflareaccess.com` | Zero Trust → Settings: the team name. It is also in the address of the sign-in page |
    | `ACCESS_AUDIENCE` | 64 digits | The application of step 2, "Additional settings": "Application Audience (AUD) Tag" |
    | `GITHUB_REPOSITORY`, `GITHUB_REPOSITORY_ID`, `GITHUB_WORKFLOW` | Filled in | The repository that uploads, which is Parties and not this one. They change only with another repository or file |
-   | `GITHUB_BRANCHES` | Filled in: `main,feature/rust-rewrite` | The branches a release may be made from, with a comma and no space. The second one goes at the cutover, when version 2 is on `main`. Parties has the same list in `.github/scripts/client-release.sh` |
+   | `GITHUB_BRANCHES` | Filled in: `main` | The branches a release may be made from, with a comma and no space. Parties has the same list in `.github/scripts/client-release.sh` |
 
 4. **What the workflow signs in with.**
 
@@ -468,5 +468,5 @@ list come from the crate `parties-update`. It lives in Parties and nowhere else,
 `parties`, at one commit. It is a submodule and not a git dependency of cargo, because cargo would fetch the
 submodules of Parties too, a package manager for C++ with all its history. The README says how to raise it.
 
-[release]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/architecture/11-quality-and-release.md
-[decisions]: https://github.com/Parties-App/parties/blob/feature/rust-rewrite/docs/architecture/12-decisions.md
+[release]: https://github.com/Parties-App/parties/blob/main/docs/architecture/11-quality-and-release.md
+[decisions]: https://github.com/Parties-App/parties/blob/main/docs/architecture/12-decisions.md
